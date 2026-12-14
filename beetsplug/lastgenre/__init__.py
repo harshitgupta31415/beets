@@ -791,12 +791,27 @@ class LastGenrePlugin(plugins.BeetsPlugin):
                 self._process(item, write)
 
         if not self.config["pretend"]:
-            obj.try_sync(
-                write=write,
-                move=False,
-                inherit="track" not in self.sources
-                and label != "original failsafe",
+            inherit = (
+                "track" not in self.sources and label != "original failsafe"
             )
+            if (
+                inherit
+                and self.config["failsafe"]
+                and label in ("fallback", "fallback unconfigured")
+            ):
+                items = [
+                    (item, self._get_existing_genres(item))
+                    for item in obj.items()
+                ]
+                if any(genres for _, genres in items):
+                    inherit = False
+                    if obj.genres:
+                        for item, genres in items:
+                            if not genres:
+                                item.genres = obj.genres
+                                item.store()
+
+            obj.try_sync(write=write, move=False, inherit=inherit)
 
     def commands(self) -> list[ui.Subcommand]:
         lastgenre_cmd = ui.Subcommand("lastgenre", help="fetch genres")
